@@ -49,7 +49,7 @@ flowchart TD
 ## Requirements
 
 - Python 3.11 or 3.12
-- PostgreSQL 14+ for keyword search and ingestion
+- PostgreSQL 14+ recommended for a shared relational database; SQLite is supported for a quick local run
 - Internet access on first semantic-search use to download the embedding model
 
 ChromaDB persists its local index under `./chroma_db`. The directory is generated locally and is intentionally not committed.
@@ -85,14 +85,14 @@ Create a database named `work_memory_engine`, then copy the example environment 
 cp .env.example .env
 ```
 
-Set `DATABASE_URL` in `.env` to your local PostgreSQL connection string. Example:
+For a shared relational database, set `DATABASE_URL` in `.env` to your PostgreSQL connection string. Example:
 
 ```dotenv
 DATABASE_URL=postgresql+psycopg2://postgres:your_password@localhost:5432/work_memory_engine
 CHROMA_PATH=./chroma_db
 ```
 
-The application defaults to a local SQLite file if `DATABASE_URL` is not set. PostgreSQL is required for the documented ingestion workflow.
+If `DATABASE_URL` is not set, the application uses a local SQLite file (`work_memory.db`). The ingestion script uses the same configured database.
 
 ### 4. Initialise the vector collection
 
