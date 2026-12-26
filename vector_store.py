@@ -1,35 +1,35 @@
+import os
+
 import chromadb
 from sentence_transformers import SentenceTransformer
 
-# Load embedding model
-model = SentenceTransformer("all-MiniLM-L6-v2")
+MODEL_NAME = "all-MiniLM-L6-v2"
+CHROMA_PATH = os.getenv("CHROMA_PATH", "./chroma_db")
 
-# Create ChromaDB client
-client = chromadb.PersistentClient(path="./chroma_db")
-
-# Create collection
-collection = client.create_collection(
-    name="organizational_knowledge"
-)
-
-# Organizational knowledge chunks
-documents = [
+DOCUMENTS = [
     "Snowflake ETL migration discussion",
     "Kafka ingestion pipeline architecture",
-    "Airflow DAG optimization KT session",
+    "Airflow DAG optimization knowledge-transfer session",
     "Data warehouse scaling discussion",
-    "Python backend API implementation"
+    "Python backend API implementation",
 ]
 
-# Generate embeddings and store them
-for index, doc in enumerate(documents):
 
-    embedding = model.encode(doc).tolist()
-
-    collection.add(
-        documents=[doc],
-        embeddings=[embedding],
-        ids=[str(index)]
+def seed_collection() -> int:
+    """Create or update the small demonstration corpus in ChromaDB."""
+    model = SentenceTransformer(MODEL_NAME)
+    client = chromadb.PersistentClient(path=CHROMA_PATH)
+    collection = client.get_or_create_collection(name="organizational_knowledge")
+    embeddings = model.encode(DOCUMENTS).tolist()
+    ids = [f"demo-{index}" for index in range(len(DOCUMENTS))]
+    collection.upsert(
+        ids=ids,
+        documents=DOCUMENTS,
+        embeddings=embeddings,
+        metadatas=[{"source": "demo-seed"} for _ in DOCUMENTS],
     )
+    return len(DOCUMENTS)
 
-print("Embeddings stored successfully.")
+
+if __name__ == "__main__":
+    print(f"Upserted {seed_collection()} demonstration documents.")

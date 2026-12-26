@@ -1,6 +1,6 @@
-import json
+from connectors.common import load_json_export
 
 
 def fetch_github_prs():
-    with open("../../data/github_prs.json", "r") as f:
-        return json.load(f)
+    """Load a previously exported GitHub JSON file; no live API calls are made."""
+    return load_json_export("GITHUB_EXPORT_PATH")

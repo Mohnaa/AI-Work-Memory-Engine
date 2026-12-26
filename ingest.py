@@ -1,37 +1,38 @@
-from database import SessionLocal, engine
-from models import Base, Knowledge
-
-from connectors.teams_connector import fetch_teams_messages
-from connectors.slack_connector import fetch_slack_threads
+from database import Base, SessionLocal, engine
+from models import Knowledge
 from connectors.github_connector import fetch_github_prs
+from connectors.slack_connector import fetch_slack_threads
+from connectors.teams_connector import fetch_teams_messages
 
-Base.metadata.create_all(bind=engine)
 
+def ingest_data() -> int:
+    """Import configured JSON exports into the configured database."""
+    Base.metadata.create_all(bind=engine)
+    records = fetch_teams_messages() + fetch_slack_threads() + fetch_github_prs()
 
-def ingest_data():
-    db = SessionLocal()
+    if not records:
+        print("No export records found. Configure export paths in .env.")
+        return 0
 
-    teams_data = fetch_teams_messages()
-    slack_data = fetch_slack_threads()
-    github_data = fetch_github_prs()
+    with SessionLocal() as db:
+        try:
+            db.add_all(
+                Knowledge(
+                    source=item["source"],
+                    author=item.get("author"),
+                    channel=item.get("channel"),
+                    content=item["content"],
+                    timestamp=str(item.get("timestamp", "")),
+                )
+                for item in records
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
 
-    all_data = teams_data + slack_data + github_data
-
-    for item in all_data:
-        record = Knowledge(
-            source=item["source"],
-            author=item["author"],
-            channel=item["channel"],
-            content=item["content"],
-            timestamp=item["timestamp"]
-        )
-
-        db.add(record)
-
-    db.commit()
-    db.close()
-
-    print("Data ingested successfully.")
+    print(f"Ingested {len(records)} records.")
+    return len(records)
 
 
 if __name__ == "__main__":

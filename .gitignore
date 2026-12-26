@@ -1,6 +1,17 @@
-venv/
+# Python
 __pycache__/
-*.pyc
-chroma_db/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local configuration and generated data
 .env
+data/
+*.db
+chroma_db/
+
+# OS / editor
 .DS_Store
+.vscode/
+.idea/
