@@ -1,6 +1,6 @@
-import json
+from connectors.common import load_json_export
 
 
 def fetch_teams_messages():
-    with open("../../data/teams_messages.json", "r") as f:
-        return json.load(f)
+    """Load a previously exported Teams JSON file; no live API calls are made."""
+    return load_json_export("TEAMS_EXPORT_PATH")
