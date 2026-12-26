@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from functools import lru_cache
 import os
 
@@ -6,17 +7,28 @@ from fastapi import FastAPI, HTTPException, Query
 from sentence_transformers import SentenceTransformer
 from sqlalchemy.exc import SQLAlchemyError
 
-from database import SessionLocal
+from database import Base, SessionLocal, engine
+from models import Knowledge  # Registers the Knowledge table with SQLAlchemy metadata.
+from search import search_knowledge
+
+CHROMA_PATH = os.getenv("CHROMA_PATH", "./chroma_db")
+chroma_client = chromadb.PersistentClient(path=CHROMA_PATH)
+collection = chroma_client.get_or_create_collection(name="organizational_knowledge")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Create relational tables when the service starts."""
+    Base.metadata.create_all(bind=engine)
+    yield
+
 
 app = FastAPI(
     title="AI Work Memory Engine",
     description="Keyword and semantic retrieval over imported team knowledge.",
     version="0.2.0",
+    lifespan=lifespan,
 )
-
-CHROMA_PATH = os.getenv("CHROMA_PATH", "./chroma_db")
-chroma_client = chromadb.PersistentClient(path=CHROMA_PATH)
-collection = chroma_client.get_or_create_collection(name="organizational_knowledge")
 
 
 @lru_cache(maxsize=1)
@@ -37,9 +49,7 @@ def health():
 
 @app.get("/search")
 def search(query: str = Query(..., min_length=1, max_length=500)):
-    """Search PostgreSQL records using case-insensitive substring matching."""
-    from search import search_knowledge
-
+    """Search relational records using case-insensitive substring matching."""
     try:
         with SessionLocal() as db:
             results = search_knowledge(db, query)
@@ -56,7 +66,7 @@ def search(query: str = Query(..., min_length=1, max_length=500)):
     except SQLAlchemyError as exc:
         raise HTTPException(
             status_code=503,
-            detail="Keyword search is unavailable. Check DATABASE_URL and database connectivity.",
+            detail="Keyword search is unavailable. Check database connectivity.",
         ) from exc
 
     return {"query": query, "count": len(items), "results": items}
@@ -83,13 +93,8 @@ def semantic_search(
     documents = results.get("documents", [[]])[0]
     metadatas = results.get("metadatas", [[]])[0]
     distances = results.get("distances", [[]])[0]
-
     items = [
-        {
-            "content": document,
-            "metadata": metadata,
-            "distance": distance,
-        }
+        {"content": document, "metadata": metadata, "distance": distance}
         for document, metadata, distance in zip(documents, metadatas, distances)
     ]
     return {"query": query, "count": len(items), "results": items}
