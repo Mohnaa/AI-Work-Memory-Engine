@@ -1,471 +1,206 @@
-# Enterprise Semantic Retrieval System (AI Work Memory Engine)
+# AI Work Memory Engine
 
-An AI-powered long-term memory and contextual intelligence engine designed to transform fragmented conversations, documents, tasks, and workflows into a persistent, searchable, and actionable knowledge system.
+A prototype for turning exported team knowledge into searchable work context. The project combines a FastAPI service, PostgreSQL-backed keyword search, and ChromaDB semantic retrieval.
 
----
+> **Project status:** Hackathon / portfolio prototype. The repository currently contains local JSON-export adapters, not authenticated live Slack, Microsoft Teams, or GitHub API integrations. It does not currently implement a knowledge graph or autonomous memory agents.
 
-# Overview
+## What it does
 
-AI Work Memory Engine is built to solve one of the biggest limitations of modern AI systems:
+- Stores imported knowledge records in PostgreSQL.
+- Searches stored records with case-insensitive keyword matching.
+- Retrieves semantically similar text from a persistent ChromaDB collection.
+- Exposes the retrieval functions through FastAPI and its generated OpenAPI docs.
+- Uses the `all-MiniLM-L6-v2` Sentence Transformers model to encode search queries and seed documents.
 
-> AI can respond intelligently in the moment, but it often lacks durable memory, evolving context, and structured understanding across long-term work.
+## Architecture
 
-This project creates a persistent memory layer for AI systems by combining:
+```mermaid
+flowchart TD
+    A[Local JSON exports] --> B[Connector adapters]
+    B --> C[ingest.py]
+    C --> D[(PostgreSQL)]
+    D --> E[Keyword search API]
+    F[Seed text documents] --> G[vector_store.py]
+    G --> H[(ChromaDB)]
+    I[Search query] --> J[Sentence Transformer]
+    J --> H
+    H --> K[Semantic search API]
+    E --> L[FastAPI]
+    K --> L
+```
 
-* Vector embeddings
-* Knowledge graphs
-* Semantic retrieval
-* Context orchestration
-* Agent memory systems
-* Relationship mapping
-* Persistent user/workspace intelligence
+## Repository layout
 
-The result is an engine capable of remembering:
+```text
+.
+├── connectors/             # Local JSON-export readers (not live API clients)
+├── tests/                  # Unit tests
+├── database.py             # SQLAlchemy engine and session configuration
+├── ingest.py               # Loads optional exported records into PostgreSQL
+├── main.py                 # FastAPI application and search endpoints
+├── models.py               # SQLAlchemy Knowledge model
+├── search.py               # PostgreSQL keyword-search query
+├── semantic_search.py      # Standalone semantic-search example
+├── vector_store.py         # Seeds the ChromaDB collection
+├── requirements.txt
+└── .env.example
+```
 
-* Conversations
-* Projects
-* Tasks
-* Decisions
-* Files
-* Relationships
-* Workflows
-* Historical context
-* Team knowledge
-* User preferences
-* Organizational intelligence
+## Requirements
 
----
+- Python 3.11 or 3.12
+- PostgreSQL 14+ for keyword search and ingestion
+- Internet access on first semantic-search use to download the embedding model
 
-# Vision
+ChromaDB persists its local index under `./chroma_db`. The directory is generated locally and is intentionally not committed.
 
-The long-term vision of AI Work Memory Engine is to become:
+## Quick start
 
-> “The operating memory system for AI-native productivity.”
+### 1. Create an environment
 
-Instead of isolated prompts and stateless interactions, AI systems should continuously learn and evolve from:
+```bash
+git clone https://github.com/Mohnaa/Microsoft-Build-AI.git
+cd Microsoft-Build-AI
+python -m venv .venv
 
-* Previous interactions
-* Work history
-* Team collaboration
-* Knowledge accumulation
-* User intent patterns
-* Organizational context
+# macOS / Linux
+source .venv/bin/activate
 
-This project aims to bridge the gap between:
+# Windows PowerShell
+# .venv\Scripts\Activate.ps1
+```
 
-| Traditional AI               | AI Work Memory Engine        |
-| ---------------------------- | ---------------------------- |
-| Stateless                    | Persistent Memory            |
-| Single-session understanding | Cross-session intelligence   |
-| Context resets               | Continuous learning          |
-| Flat document retrieval      | Relationship-aware knowledge |
-| Temporary outputs            | Evolving memory graphs       |
+### 2. Install dependencies
 
----
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
 
-# Core Features
+### 3. Configure PostgreSQL
 
-## 1. Persistent AI Memory
+Create a database named `work_memory_engine`, then copy the example environment file:
 
-Store and retrieve:
+```bash
+cp .env.example .env
+```
 
-* Conversations
-* Decisions
-* Meeting notes
-* Documents
-* Tasks
-* User preferences
-* Research data
-* Workflow history
+Set `DATABASE_URL` in `.env` to your local PostgreSQL connection string. Example:
 
-Memory persists across sessions and continuously evolves.
+```dotenv
+DATABASE_URL=postgresql+psycopg2://postgres:your_password@localhost:5432/work_memory_engine
+CHROMA_PATH=./chroma_db
+```
 
----
+The application defaults to a local SQLite file if `DATABASE_URL` is not set. PostgreSQL is required for the documented ingestion workflow.
 
-## 2. Knowledge Graph Integration
+### 4. Initialise the vector collection
 
-The engine structures information into interconnected nodes and relationships.
+```bash
+python vector_store.py
+```
+
+This inserts a small set of example knowledge snippets into ChromaDB. It is a demo dataset, not real company data.
+
+### 5. Start the API
+
+```bash
+uvicorn main:app --reload
+```
+
+Open:
+- API root: http://127.0.0.1:8000/
+- Health check: http://127.0.0.1:8000/health
+- Interactive API docs: http://127.0.0.1:8000/docs
+
+## API
+
+### `GET /health`
+
+Returns a lightweight process health response.
+
+### `GET /search?query=...`
+
+Runs a case-insensitive substring search over the PostgreSQL `knowledge` table.
 
 Example:
 
-```text
-User → Project → Task → File → Decision → Meeting
+```bash
+curl "http://127.0.0.1:8000/search?query=deployment"
 ```
 
-This enables:
+### `GET /semantic-search?query=...`
 
-* Relationship-aware retrieval
-* Better contextual reasoning
-* Intelligent memory linking
-* Semantic understanding of workflows
+Encodes the query with `all-MiniLM-L6-v2` and retrieves up to three nearest documents from ChromaDB.
 
----
-
-## 3. Semantic Search
-
-Powered by embeddings and vector similarity search.
-
-Capabilities include:
-
-* Natural language retrieval
-* Context-aware search
-* Similarity matching
-* Intent-based querying
-* Historical memory lookup
-
----
-
-## 4. AI Agent Context Orchestration
-
-Supports AI agents with:
-
-* Dynamic memory injection
-* Relevant context retrieval
-* Task continuity
-* Multi-session awareness
-* Long-term planning support
-
----
-
-## 5. Hybrid Retrieval Architecture
-
-Combines:
-
-* Vector databases
-* Knowledge graphs
-* Metadata filtering
-* Semantic ranking
-* Context compression
-
-For highly accurate contextual retrieval.
-
----
-
-## 6. Memory Evolution
-
-The system can:
-
-* Update old memories
-* Merge duplicate context
-* Re-rank importance
-* Track evolving projects
-* Detect relationships automatically
-
----
-
-# High-Level Architecture
-
-```text
-                ┌───────────────────────┐
-                │   User / AI Agents    │
-                └──────────┬────────────┘
-                           │
-                           ▼
-                ┌───────────────────────┐
-                │  Context Orchestrator │
-                └──────────┬────────────┘
-                           │
-         ┌─────────────────┼─────────────────┐
-         ▼                 ▼                 ▼
-┌────────────────┐ ┌────────────────┐ ┌────────────────┐
-│ Vector Memory  │ │ Knowledge Graph│ │ Metadata Store │
-└────────────────┘ └────────────────┘ └────────────────┘
-         │                 │                 │
-         └─────────────────┼─────────────────┘
-                           ▼
-                ┌───────────────────────┐
-                │  Retrieval + Ranking  │
-                └──────────┬────────────┘
-                           ▼
-                ┌───────────────────────┐
-                │  AI Response Engine   │
-                └───────────────────────┘
-```
-
----
-
-# Tech Stack
-
-## Backend
-
-* Python
-* FastAPI
-* Uvicorn
-
-## AI / ML
-
-* Hugging Face Transformers
-* Sentence Transformers
-* Embedding Models
-* LLM Integration
-
-## Memory Layer
-
-* Vector Databases
-* Embedding Storage
-* Semantic Indexing
-
-## Knowledge Graph
-
-* Neo4j (planned / optional)
-* Graph relationships
-* Node-based memory linking
-
-## APIs & Infrastructure
-
-* REST APIs
-* Async processing
-* Scalable microservice architecture
-
----
-
-# Use Cases
-
-## AI Personal Assistant
-
-Enable assistants that remember:
-
-* Your preferences
-* Past conversations
-* Ongoing projects
-* Long-term goals
-
----
-
-## Team Knowledge Systems
-
-Create organizational memory that stores:
-
-* Decisions
-* Meeting outcomes
-* Architecture discussions
-* Product evolution
-
----
-
-## Research Intelligence
-
-Track:
-
-* Research papers
-* Insights
-* Citations
-* Topic relationships
-* Evolving ideas
-
----
-
-## AI-Powered Productivity Tools
-
-Provide persistent context to:
-
-* Task managers
-* AI copilots
-* Developer assistants
-* Workflow automation systems
-
----
-
-# Project Goals
-
-## Short-Term Goals
-
-* Build foundational memory architecture
-* Implement semantic retrieval
-* Add vector memory support
-* Enable persistent context storage
-* Create API endpoints
-
-## Mid-Term Goals
-
-* Add knowledge graph reasoning
-* Improve contextual ranking
-* Build memory scoring systems
-* Add multi-user workspaces
-* Integrate agent workflows
-
-## Long-Term Goals
-
-* Autonomous memory evolution
-* Cross-agent collaborative intelligence
-* Enterprise knowledge systems
-* AI-native operating memory layer
-* Self-organizing memory ecosystems
-
----
-
-# Example Workflow
-
-## Step 1 — User Interaction
-
-A user discusses a startup idea with the AI.
-
-## Step 2 — Memory Extraction
-
-The engine extracts:
-
-* Entities
-* Topics
-* Intent
-* Tasks
-* Relationships
-
-## Step 3 — Memory Storage
-
-Information is stored in:
-
-* Vector memory
-* Knowledge graph
-* Metadata index
-
-## Step 4 — Future Retrieval
-
-Weeks later, the AI recalls:
-
-* Previous discussions
-* Technical architecture
-* Pending tasks
-* Decisions made earlier
-
----
-
-# Why This Project Matters
-
-Modern AI systems are powerful but forgetful.
-
-Without memory:
-
-* Context is lost
-* Work becomes repetitive
-* AI cannot build deep understanding
-* Long-term collaboration becomes difficult
-
-AI Work Memory Engine aims to provide:
-
-* Continuity
-* Persistence
-* Intelligence accumulation
-* Relationship-aware reasoning
-* Human-like contextual recall
-
----
-
-# Scalability Vision
-
-The architecture is designed to scale toward:
-
-* Multi-user systems
-* Enterprise memory platforms
-* Agentic workflows
-* Distributed AI ecosystems
-* AI-native operating systems
-
-Potential future additions:
-
-* Distributed vector clusters
-* Real-time graph synchronization
-* Memory prioritization layers
-* Event-driven ingestion pipelines
-* Multi-modal memory
-* Voice + image memory support
-
----
-
-# Developer Experience
-
-The project focuses heavily on:
-
-* Clean architecture
-* Modular components
-* Extensible APIs
-* Plug-and-play embeddings
-* Flexible retrieval pipelines
-* Scalable infrastructure
-
----
-
-# Installation
+Example:
 
 ```bash
-# Clone repository
-git clone <repository-url>
-
-# Navigate into project
-cd AI-Work-Memory-Engine
-
-# Create virtual environment
-python -m venv venv
-
-# Activate environment
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Run server
-python3 -m uvicorn main:app --reload
+curl "http://127.0.0.1:8000/semantic-search?query=How was the data pipeline designed?"
 ```
 
----
+The semantic endpoint returns the matched document text, metadata (when present), and vector distance. It does not generate an LLM answer.
 
-# Future Roadmap
+## Importing exported team data
 
-## Planned Features
+The connector modules read JSON files from paths supplied through environment variables:
 
-* Memory scoring engine
-* Autonomous summarization
-* Multi-agent collaboration
-* Temporal memory reasoning
-* Personalized AI profiles
-* Memory decay & prioritization
-* Graph visualization dashboard
-* Real-time contextual streaming
-* Retrieval optimization layer
-* Enterprise workspace support
+- `SLACK_EXPORT_PATH`
+- `TEAMS_EXPORT_PATH`
+- `GITHUB_EXPORT_PATH`
 
----
+Each file should contain a JSON array of objects with these fields:
 
-# Contributing
+```json
+[
+  {
+    "source": "slack",
+    "author": "Example Author",
+    "channel": "engineering",
+    "content": "Deployment checklist was updated.",
+    "timestamp": "2026-01-15T10:30:00Z"
+  }
+]
+```
 
-Contributions are welcome.
+Set the relevant paths in `.env`, then run:
 
-Potential contribution areas:
+```bash
+python ingest.py
+```
 
-* Retrieval optimization
-* Knowledge graph modeling
-* Embedding pipelines
-* Context orchestration
-* API development
-* Agent integrations
-* Infrastructure scaling
-* UI/UX dashboards
+These adapters load previously exported JSON. They do **not** authenticate with or fetch data directly from Slack, Teams, or GitHub. Only import data you are authorised to use, and do not commit private exports or credentials.
 
----
+## Tests
 
-# License
+Run the unit tests with:
 
-This project is open-source and available under the MIT License.
+```bash
+pytest -q
+```
 
----
+The current tests cover the keyword-search query against an isolated in-memory SQLite database. They do not constitute an end-to-end test of a configured PostgreSQL or ChromaDB deployment.
 
-# Author
+## Evaluation notes
 
-Built by Mohnaa Ghosh.
+The retrieval experiment described in the accompanying project work used a six-query synthetic evaluation set. Treat those results as a small offline experiment, not as a general production benchmark. Re-run and expand the evaluation set before making broader retrieval-quality claims.
 
-Focused on building next-generation AI systems with persistent intelligence, contextual memory, and scalable cognitive architectures.
+## Current limitations
 
----
+- Connector modules consume local JSON exports; live OAuth/API integrations are not implemented.
+- Keyword search is substring matching, not full-text search.
+- Semantic retrieval depends on a populated ChromaDB collection.
+- There is no LLM answer-generation layer, knowledge graph, multi-user authorisation, or production deployment configuration.
+- The ingestion script appends imported rows; it does not yet deduplicate repeated imports.
 
-# Final Thought
+## Roadmap
 
-AI should not just generate responses.
+1. Add repeatable ingestion with stable source IDs and deduplication.
+2. Add pagination, filters, and structured response models to search endpoints.
+3. Add retrieval evaluation with a larger, versioned benchmark dataset.
+4. Implement authenticated source integrations with least-privilege scopes.
+5. Add observability, deployment automation, and integration tests.
 
-It should:
+## Author
 
-* Remember
-* Learn
-* Evolve
-* Connect ideas
-* Build long-term understanding
-
-AI Work Memory Engine is a step toward creating AI systems with durable intelligence and meaningful memory.
+**Mohnaa Ghosh** — [GitHub](https://github.com/Mohnaa)
